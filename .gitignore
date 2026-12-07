@@ -1,0 +1,11 @@
+# environment and temporary files
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# MediaPipe model (downloaded with the command in the README)
+hand_landmarker.task
+
+# inspiration images from the internet - they may be copyrighted
+references/
