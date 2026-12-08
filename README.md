@@ -8,7 +8,9 @@ Everything is drawn with code, with no image files: transparent, glass-like peta
 
 - **3D lotuses**: three rings of pointed petals, golden stamens and three shades of pink.
 - **3D lilies**: white-pink, with petals curled backwards, a pink stripe, spots and orange anthers.
+- **3D lilies of the valley**: round glass bells with six pointed tips hanging from an arching stem, in pink, white-pink or violet, with dew drops on the rims.
 - **Branching stems**: one stem can carry 1, 2 or 3 flowers.
+- **3 color versions of every flower** (picked at random) and fair species choice: a counting table makes sure each species appears at most 2 times per round, and resets once every species has had its 2 turns.
 - **3D leaves** that start wrapped around the stem and unfurl sideways.
 - **A pond** with lily pads, floating water lilies, reflections in the water, a shimmering surface and ripples.
 - **Soft grass and cattails** swaying in the wind.
@@ -18,12 +20,14 @@ Everything is drawn with code, with no image files: transparent, glass-like peta
 
 | Gesture | What happens |
 |---------|--------------|
-| Pinch thumb and index finger in the grass, drag up, release | A random plant grows (lotus or lily, 1–3 flowers) |
+| Pinch thumb and index finger in the grass, drag up, release | A random plant grows (lotus or lily with 1–3 flowers, or a lily of the valley) |
 | Short pinch in the pond | A water lily floats up |
+| Click on the grass (mouse) | A random plant of random height grows right there |
+| Click in the pond (mouse) | A water lily floats up |
 
-The mouse works the same way: press at the bottom, drag upwards, release. This is handy for testing without a camera.
+You can also plant with the mouse: just click the grass, or press, drag upwards and release to choose the height yourself.
 
-**Keys:** `a` changes the style, `k` shows the camera image, `c` clears the garden, `q` quits.
+**Keys:** `a` changes the style, `s` changes the ASCII character size (5×8, 6×10 or 4×7 px), `k` shows the camera image, `c` clears the garden, `q` quits.
 
 ## Installation
 
@@ -66,6 +70,7 @@ The project was built step by step, as a learning exercise. Each file is the nex
 | `step5_lotus3d.py` | A real 3D lotus: rotation, perspective, projection |
 | `step6_flowers.py` | 3D flower engine, lilies, branching stems, 3D leaves |
 | `step6_pond.py` | Pond, water lilies, grass, cattails, ASCII filter |
+| `step7_valley.py` | Lily of the valley: 3D bells (surface of revolution), an arching stem |
 | `step6_garden.py` | **Main program**: the whole garden controlled by hand |
 
 ## Tech
@@ -80,4 +85,4 @@ The project was built step by step, as a learning exercise. Each file is the nex
 - **Bloom:** a blurred copy of the image added back on top makes things glow. The blur runs on a downscaled image because that's much faster.
 - **Tone mapping:** `1 - e^(-x)` softly limits brightness so nothing turns into flat, blown-out white.
 - **Easing with overshoot (`ease_out_back`):** motion slightly overshoots its target and comes back, so it looks alive rather than mechanical.
-- **ASCII filter:** the image is split into 6×10 px cells, and each cell becomes a character (` . : - = + * # % @`) matching the brightness and color of that spot in the image.
+- **ASCII filter:** the image is split into small cells (5×8 px by default), and each cell becomes a character (` . : - = + * # % @`) matching the brightness and color of that spot in the image.

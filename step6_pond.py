@@ -16,6 +16,8 @@ WATERLILY_STYLES = [
          stripe=(0.72, 0.5, 1.0)),
     dict(fill=(0.62, 0.36, 0.95), fill_k=0.05, edge=(0.95, 0.88, 1.0), vein=(0.9, 0.8, 1.0),
          stripe=(0.62, 0.36, 0.95)),
+    dict(fill=(0.70, 0.92, 1.0), fill_k=0.05, edge=(0.95, 1.0, 1.0), vein=(0.85, 0.95, 1.0),
+         stripe=(0.45, 0.80, 1.0)),                 # white with a golden center
 ]
 
 
@@ -199,20 +201,22 @@ class SoftGrass:
 # ---------- ASCII filter ----------
 
 RAMP = " .:-=+*#%@"                    # from the darkest to the brightest character
-CELL_W, CELL_H = 6, 10
+CELL_SIZES = [(5, 8), (6, 10), (4, 7)]  # character cell sizes (w, h) - smaller = more characters
+_ATLASES = {}
 
 
-def _make_atlas():
-    """Images of all characters (drawn once): array (number of chars, CELL_H, CELL_W)."""
-    atlas = np.zeros((len(RAMP), CELL_H, CELL_W), np.float32)
-    for i, ch in enumerate(RAMP):
-        img = np.zeros((CELL_H, CELL_W), np.uint8)
-        cv2.putText(img, ch, (0, CELL_H - 2), cv2.FONT_HERSHEY_PLAIN, 0.6, 255, 1, cv2.LINE_AA)
-        atlas[i] = img / 255
-    return atlas
-
-
-ATLAS = _make_atlas()
+def _atlas(cw, ch):
+    """Images of all characters for one cell size (drawn once, then remembered):
+    array (number of chars, ch, cw)."""
+    if (cw, ch) not in _ATLASES:
+        atlas = np.zeros((len(RAMP), ch, cw), np.float32)
+        for i, c in enumerate(RAMP):
+            img = np.zeros((ch, cw), np.uint8)
+            cv2.putText(img, c, (0, ch - 2), cv2.FONT_HERSHEY_PLAIN, 0.06 * ch, 255, 1,
+                        cv2.LINE_AA)
+            atlas[i] = img / 255
+        _ATLASES[(cw, ch)] = atlas
+    return _ATLASES[(cw, ch)]
 
 
 def tone(canvas):
@@ -220,12 +224,13 @@ def tone(canvas):
     return np.clip((1 - np.exp(-canvas * 1.5)) * 255, 0, 255).astype(np.uint8)
 
 
-def ascii_filter(sharp, glow_img=None, glow=0.35):
+def ascii_filter(sharp, glow_img=None, glow=0.35, cell=CELL_SIZES[0]):
     """Turns the image into glowing ASCII characters.
-    Each 6x10 px cell -> one character: brightness picks the character, color comes from the image.
+    Each cell (e.g. 5x8 px) -> one character: brightness picks the character, color comes from the image.
     sharp = the sharp image (without glow) - shapes are read from it,
     glow_img * glow = soft glow added underneath the characters."""
     h, w = sharp.shape[:2]
+    CELL_W, CELL_H = cell
     rows, cols = h // CELL_H, w // CELL_W
     small = cv2.resize(sharp[:rows * CELL_H, :cols * CELL_W], (cols, rows),
                        interpolation=cv2.INTER_AREA).astype(np.float32)
@@ -238,7 +243,7 @@ def ascii_filter(sharp, glow_img=None, glow=0.35):
     gray = color.mean(axis=2, keepdims=True)
     color = np.clip(gray + (color - gray) * 1.8, 0, 255)   # stronger color saturation
     color *= 0.45 + 0.55 * lum[..., None]
-    glyphs = ATLAS[idx].transpose(0, 2, 1, 3).reshape(rows * CELL_H, cols * CELL_W)
+    glyphs = _atlas(CELL_W, CELL_H)[idx].transpose(0, 2, 1, 3).reshape(rows * CELL_H, cols * CELL_W)
     color_big = np.repeat(np.repeat(color, CELL_H, axis=0), CELL_W, axis=1)
     out = np.zeros_like(sharp)
     out[:rows * CELL_H, :cols * CELL_W] = np.clip(color_big * glyphs[..., None] * 1.4, 0, 255)

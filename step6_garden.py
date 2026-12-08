@@ -1,10 +1,12 @@
-"""STEP 6: the garden - a pond, water lilies, lotuses and lilies on branching stems, ASCII style.
+"""STEP 6: the garden - a pond, water lilies, lotuses, lilies and lilies of the valley, ASCII style.
 
 Hand:  pinch at the bottom (thumb + index finger), drag upwards, release -> a plant grows
-       (a random lotus or lily, 1-3 flowers per stem).
+       (a random lotus or lily with 1-3 flowers per stem, or a lily of the valley).
        A short pinch IN THE POND (without dragging) -> a water lily floats up.
-Mouse: the same - press at the bottom, drag upwards, release (for testing without a camera).
-Keys:  a - style (ASCII + glow / ASCII only / glow), k - camera, c - clear, q - quit.
+Mouse: a click on the grass -> a plant of random height grows right there;
+       or press, drag upwards and release to choose the height yourself.
+Keys:  a - style (ASCII + glow / ASCII only / glow), s - character size, k - camera,
+       c - clear, q - quit.
 """
 import math
 import time
@@ -17,7 +19,8 @@ from mediapipe.tasks.python import BaseOptions, vision
 from step1_petal import render
 from step3_garden import H, STEM, W
 from step6_flowers import Plant
-from step6_pond import GRASS_TOP_OFFSET, Pond, SoftGrass, ascii_filter, in_pond, tone
+from step6_pond import CELL_SIZES, GRASS_TOP_OFFSET, Pond, SoftGrass, ascii_filter, in_pond, tone
+from step7_valley import LilyOfTheValley
 
 PINCH_ON, PINCH_OFF = 0.35, 0.50
 SMOOTHING = 0.5
@@ -25,6 +28,9 @@ MIN_DRAG = 80                   # how many px you must drag upwards to plant som
 ZONE_TOP = H - GRASS_TOP_OFFSET  # you must pinch below this line (in the grass)
 HAND_COLOR = (0.9, 0.85, 0.7)
 STYLES = ["ascii + glow", "ascii", "glow"]
+KINDS = ["lotus", "lily", "valley"]   # flower species (one counter per species)
+COLORS = 3                            # color versions of each species - picked at random
+MAX_PER_KIND = 2                      # each species may appear at most 2 times per round
 
 
 def open_camera():
@@ -46,21 +52,40 @@ class Garden:
         self.pond = Pond(self.rng, now)
         self.grass = SoftGrass(self.rng)
         self.plants = []
-        self.bag = []               # "bag" of combinations: each one comes up once per 6 plants
+        # counting table: counts[i] = how many times species KINDS[i] has appeared this round
+        self.counts = np.zeros(len(KINDS), int)
 
     def next_variant(self):
-        if not self.bag:
-            self.bag = [(kind, n) for kind in ("lotus", "lily") for n in (1, 2, 3)]
-            self.rng.shuffle(self.bag)
-        return self.bag.pop()
+        """Draws a random species. If it has already appeared 2 times, it draws again.
+        When every species has appeared 2 times, the table is reset.
+        The color is always fully random."""
+        if (self.counts >= MAX_PER_KIND).all():
+            self.counts[:] = 0
+            print("Every flower appeared 2 times - the table starts from zero.")
+        while True:
+            k = int(self.rng.integers(len(KINDS)))
+            if self.counts[k] < MAX_PER_KIND:
+                break
+        self.counts[k] += 1
+        c = int(self.rng.integers(COLORS))
+        table = ", ".join(f"{name}: {n}" for name, n in zip(KINDS, self.counts))
+        print(f"{KINDS[k]} (color {c + 1}) | table: {table}")
+        return KINDS[k], c
 
-    def release(self, start, pos, now):
-        """End of a gesture: start = where you pinched, pos = where you released."""
-        if start[1] - pos[1] >= MIN_DRAG:
+    def release(self, start, pos, now, click=False):
+        """End of a gesture: start = where you pinched, pos = where you released.
+        click=True (mouse): a simple click on the grass also plants - with a random height."""
+        dragged = start[1] - pos[1] >= MIN_DRAG
+        if dragged or (click and not in_pond(*start, margin=0.85)):
             base_y = min(start[1], H - 4)
-            top_y = int(np.clip(pos[1], 140, base_y - 110))
-            kind, heads = self.next_variant()
-            self.plants.append(Plant(kind, start[0], base_y, top_y, now, self.rng, heads))
+            top = pos[1] if dragged else base_y - self.rng.uniform(230, 400)
+            top_y = int(np.clip(top, 140, base_y - 110))
+            kind, shade = self.next_variant()
+            if kind == "valley":
+                plant = LilyOfTheValley(start[0], base_y, top_y, now, self.rng, shade=shade)
+            else:
+                plant = Plant(kind, start[0], base_y, top_y, now, self.rng, shade=shade)
+            self.plants.append(plant)
             if in_pond(*start):
                 self.pond.ripple(start[0], start[1], now)
         elif in_pond(*start, margin=0.85):
@@ -93,6 +118,7 @@ if __name__ == "__main__":
     hands = {}                      # hand state: name -> {pinching, start, pos}
     mouse = {"start": None, "pos": (0, 0)}
     style, show_camera = 0, False
+    cell = 0                        # index into CELL_SIZES
     start_time = last = time.monotonic()
 
     def on_mouse(event, x, y, flags, param):
@@ -100,7 +126,7 @@ if __name__ == "__main__":
         if event == cv2.EVENT_LBUTTONDOWN and y >= ZONE_TOP:
             mouse["start"] = (x, y)
         elif event == cv2.EVENT_LBUTTONUP and mouse["start"]:
-            garden.release(mouse["start"], (x, y), time.monotonic())
+            garden.release(mouse["start"], (x, y), time.monotonic(), click=True)
             mouse["start"] = None
 
     cv2.namedWindow("glow garden")
@@ -159,14 +185,14 @@ if __name__ == "__main__":
         if STYLES[style] == "glow":
             out = render(canvas)
         elif STYLES[style] == "ascii":
-            out = ascii_filter(tone(canvas))
+            out = ascii_filter(tone(canvas), cell=CELL_SIZES[cell])
         else:
-            out = ascii_filter(tone(canvas), render(canvas), glow=0.35)
+            out = ascii_filter(tone(canvas), render(canvas), glow=0.35, cell=CELL_SIZES[cell])
 
         fps = 1 / max(now - last, 1e-6)
         last = now
-        cv2.putText(out, f"pinch at the bottom and drag up | in the pond: water lily | "
-                         f"a - style: {STYLES[style]} | k - camera | c - clear | q - quit"
+        cv2.putText(out, f"pinch in the grass and drag up, or click the grass | in the pond: water lily | "
+                         f"a - style: {STYLES[style]} | s - chars: {CELL_SIZES[cell][0]}x{CELL_SIZES[cell][1]} | k - camera | c - clear | q - quit"
                          f" | {fps:.0f} fps", (10, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
                     (140, 140, 140), 1, cv2.LINE_AA)
         cv2.imshow("glow garden", out)
@@ -178,6 +204,8 @@ if __name__ == "__main__":
             garden = Garden()
         if key == ord("a"):
             style = (style + 1) % len(STYLES)
+        if key == ord("s"):
+            cell = (cell + 1) % len(CELL_SIZES)
         if key == ord("k"):
             show_camera = not show_camera
 

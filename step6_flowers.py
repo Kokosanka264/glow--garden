@@ -27,11 +27,11 @@ LEAF = (0.55, 0.85, 0.5)           # transparent green (BGR)
 LEAF_EDGE = (0.45, 0.92, 0.85)     # golden-green edge
 LEAF_STYLE = dict(fill=LEAF, fill_k=0.08, edge=LEAF_EDGE, vein=LEAF_EDGE)
 
-# Lily: (petal/edge color, color of the pink stripe and center) - white-pink shades
+# Lily: (petal/edge color, color of the stripe and center) - 3 clearly different versions
 LILY_SHADES = [
-    ((1.00, 0.95, 1.00), (0.72, 0.48, 1.00)),
-    ((0.95, 0.88, 1.00), (0.62, 0.36, 0.95)),
-    ((1.00, 0.97, 1.00), (0.80, 0.62, 1.00)),
+    ((1.00, 0.95, 1.00), (0.72, 0.48, 1.00)),   # white with a pink stripe
+    ((0.88, 0.62, 1.00), (0.50, 0.15, 0.92)),   # pink with a raspberry stripe
+    ((0.72, 0.95, 1.00), (0.25, 0.58, 1.00)),   # cream-yellow with an orange stripe
 ]
 ANTHER = (0.15, 0.42, 0.95)        # orange-brown lily anthers
 PISTIL = (0.7, 0.95, 0.8)          # light green pistil
@@ -244,8 +244,9 @@ def render_leaf(L, ring, phi, open_, tilt, now, seed):
 # ---------- plant: a branching stem, leaves, flowers ----------
 
 class Plant:
-    def __init__(self, kind, x, base_y, top_y, now, rng, heads=None):
+    def __init__(self, kind, x, base_y, top_y, now, rng, heads=None, shade=None):
         self.kind = kind                              # "lotus" or "lily"
+        # shade = which of the 3 color versions (0, 1, 2); None = random
         self.born = now
         self.x0, self.base_y = x, base_y
         self.main_h = max(base_y - top_y, 120)
@@ -254,10 +255,10 @@ class Plant:
         self.phase = rng.uniform(0, 2 * np.pi)
 
         if kind == "lotus":
-            c = LOTUS_SHADES[rng.integers(len(LOTUS_SHADES))]
+            c = LOTUS_SHADES[rng.integers(3) if shade is None else shade]
             self.style = dict(fill=c, edge=c, vein=c)
         else:
-            body, pink = LILY_SHADES[rng.integers(len(LILY_SHADES))]
+            body, pink = LILY_SHADES[rng.integers(3) if shade is None else shade]
             self.style = dict(fill=pink, fill_k=0.12, edge=body, vein=pink, stripe=pink, spots=6,
                               core=0.25)
 
